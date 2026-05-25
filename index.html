@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino LDR Quest</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap');
+        
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Orbitron', sans-serif;
+        }
+        
+        /* CRT Effect */
+        .crt::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.1);
+        }
+
+        .neon-text {
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.8), 0 0 20px rgba(56, 189, 248, 0.5);
+        }
+
+        .neon-button {
+            transition: all 0.2s ease-in-out;
+        }
+        .neon-button:hover {
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .visual-box {
+            background: #000;
+            border: 2px solid #38bdf8;
+            box-shadow: inset 0 0 15px rgba(56, 189, 248, 0.2);
+        }
+
+        /* Animations */
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .hidden-view { display: none !important; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 crt relative">
+
+    <!-- Container Utama -->
+    <div id="game-container" class="glass-panel w-full max-w-2xl rounded-2xl p-6 md:p-8 relative z-10 overflow-hidden">
+        
+        <!-- HEADER STATUS (Hidden by default) -->
+        <div id="status-bar" class="hidden-view flex justify-between items-center mb-6 pb-4 border-b border-sky-500/30">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-user-astronaut text-sky-400 text-2xl"></i>
+                <div>
+                    <div class="text-xs text-sky-400/70 font-bold uppercase tracking-wider">Operator</div>
+                    <div id="display-name" class="font-display font-bold text-lg">Player</div>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-xs text-green-400/70 font-bold uppercase tracking-wider">Total XP</div>
+                <div class="font-display font-bold text-2xl text-green-400" id="display-xp">0 XP</div>
+            </div>
+        </div>
+
+        <!-- 1. WELCOME SCREEN -->
+        <div id="view-welcome" class="text-center py-10 fade-in">
+            <div class="inline-block p-4 rounded-full bg-sky-900/50 mb-6 border border-sky-500">
+                <i class="fas fa-microchip text-5xl text-sky-400 animate-pulse"></i>
+            </div>
+            <h1 class="text-4xl md:text-5xl font-bold text-white mb-2 neon-text">LDR SENSOR QUEST</h1>
+            <p class="text-sky-200 mb-8 max-w-md mx-auto text-lg">Selesaikan 7 misi simulasi Arduino LDR untuk membuktikan logika lo. Truth over comfort. Siap diuji?</p>
+            <button onclick="switchView('view-login')" class="neon-button bg-sky-500 text-slate-900 font-display font-bold py-3 px-10 rounded-full text-xl hover:bg-sky-400">
+                MULAI SISTEM <i class="fas fa-chevron-right ml-2"></i>
+            </button>
+        </div>
+
+        <!-- 2. LOGIN SCREEN (Form Nama) -->
+        <div id="view-login" class="hidden-view py-10 fade-in">
+            <h2 class="text-3xl font-bold text-center mb-8 font-display neon-text">IDENTIFIKASI OPERATOR</h2>
+            <div class="max-w-sm mx-auto">
+                <label class="block text-sky-400 text-sm font-bold mb-2 tracking-widest" for="player-name">NAMA OPERATOR</label>
+                <input type="text" id="player-name" class="w-full bg-slate-800 border-2 border-sky-500 rounded-lg py-3 px-4 text-white focus:outline-none focus:shadow-[0_0_15px_rgba(56,189,248,0.5)] transition-all text-xl mb-6 text-center font-display uppercase" placeholder="Masukkan Nama Lo" autocomplete="off">
+                <button onclick="startGame()" class="w-full neon-button bg-sky-500 text-slate-900 font-display font-bold py-3 px-6 rounded-lg text-lg hover:bg-sky-400">
+                    INISIALISASI DATA <i class="fas fa-sign-in-alt ml-2"></i>
+                </button>
+                <p id="login-error" class="text-red-400 text-center mt-4 hidden font-bold">Isi nama dulu, bro. Jangan kosong.</p>
+            </div>
+        </div>
+
+        <!-- 3. MISSION HUB -->
+        <div id="view-hub" class="hidden-view fade-in">
+            <h2 class="text-2xl font-bold mb-6 font-display neon-text text-center">PILIH MISI</h2>
+            <div id="mission-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Generate via JS -->
+            </div>
+        </div>
+
+        <!-- 4. QUIZ SCREEN -->
+        <div id="view-quiz" class="hidden-view fade-in">
+            <div class="flex justify-between items-center mb-4">
+                <div class="text-sky-400 font-bold tracking-widest" id="quiz-mission-title">MISI 1</div>
+                <div class="bg-slate-800 px-4 py-1 rounded-full border border-sky-500">
+                    <span class="font-display text-sky-400" id="quiz-progress">1 / 5</span>
+                </div>
+            </div>
+            
+            <!-- Area Tebak "Gambar" (Visual) -->
+            <div class="visual-box rounded-xl p-6 mb-6 flex flex-col items-center justify-center min-h-[180px] text-center relative">
+                <div id="quiz-visual" class="text-6xl mb-4"></div>
+                <p id="quiz-question" class="text-xl font-bold leading-relaxed"></p>
+            </div>
+
+            <!-- Options -->
+            <div id="quiz-options" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Generate via JS -->
+            </div>
+        </div>
+
+        <!-- 5. MISSION CLEAR SCREEN -->
+        <div id="view-mission-clear" class="hidden-view text-center py-10 fade-in">
+            <i class="fas fa-check-circle text-6xl text-green-400 mb-6 drop-shadow-[0_0_15px_rgba(74,222,128,0.8)]"></i>
+            <h2 class="text-4xl font-bold font-display text-white mb-2">MISI SELESAI</h2>
+            <p class="text-xl text-sky-200 mb-6">Lo berhasil nyelesaiin misi ini dengan logis.</p>
+            <div class="bg-slate-800 inline-block px-8 py-4 rounded-xl border border-green-500 mb-8">
+                <div class="text-sm text-green-400 font-bold mb-1">XP DIPEROLEH</div>
+                <div class="font-display text-4xl text-white" id="mission-xp-gained">+500 XP</div>
+            </div>
+            <div>
+                <button onclick="backToHub()" class="neon-button bg-sky-500 text-slate-900 font-display font-bold py-3 px-10 rounded-full text-xl hover:bg-sky-400">
+                    LANJUT <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 6. FINAL SCREEN -->
+        <div id="view-final" class="hidden-view text-center py-10 fade-in">
+            <i class="fas fa-trophy text-6xl text-yellow-400 mb-6 drop-shadow-[0_0_20px_rgba(250,204,21,0.8)]"></i>
+            <h2 class="text-4xl font-bold font-display text-white mb-2">SISTEM DIKUASAI!</h2>
+            <p class="text-lg text-sky-200 mb-6">GG. Lo udah paham semua materi simulasi Arduino LDR ini.</p>
+            <div class="bg-slate-800 p-6 rounded-xl border border-yellow-500 mx-auto max-w-sm mb-8">
+                <div class="text-sm text-yellow-400 font-bold mb-2">FINAL SCORE</div>
+                <div class="font-display text-5xl text-white mb-4" id="final-xp">0 XP</div>
+                <div class="text-sm text-slate-400" id="final-rank">Rank: Jenius Koding</div>
+            </div>
+            <button onclick="location.reload()" class="border-2 border-sky-500 text-sky-400 font-bold py-2 px-6 rounded-full hover:bg-sky-500 hover:text-slate-900 transition-colors">
+                RESTART SISTEM
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- DATA BUKU / PDF (Di-extract & dimodifikasi buat 35 soal) ---
+        // Karena PDF dikit isinya, gue variasikan tipe soalnya: ada tebak icon, tebak nilai, tebak logika.
+        
+        const questionBank = {
+            misi1: [ // Tema: Identifikasi Pin & Skema
+                { visual: '<i class="fas fa-lightbulb text-green-500"></i>', text: "Pada skema, LED Hijau terhubung ke pin Arduino nomor berapa?", options: ["11", "10", "12", "A0"], answer: "11" },
+                { visual: '<i class="fas fa-lightbulb text-blue-500"></i>', text: "LED Biru pada dokumen terhubung ke pin berapa?", options: ["10", "11", "9", "A1"], answer: "10" },
+                { visual: '<i class="fas fa-microchip text-yellow-500"></i>', text: "Sensor Cahaya (LDR) masuk ke tipe pin apa di Arduino?", options: ["Analog (A0)", "Digital (PWM)", "Power (5V)", "TX/RX"], answer: "Analog (A0)" },
+                { visual: '<i class="fas fa-code text-sky-300"></i><br><span class="text-sm text-gray-400 mt-2 block">int IdrPin = ?;</span>', text: "Apa nama variabel yang digunakan untuk menyimpan pin sensor cahaya?", options: ["IdrPin", "sensorPin", "cahayaPin", "analogPin"], answer: "IdrPin" },
+                { visual: '<i class="fas fa-bolt text-red-500"></i>', text: "Kaki VCC pada modul LDR dihubungkan ke mana pada Arduino?", options: ["5V", "GND", "A0", "Pin 13"], answer: "5V" }
+            ],
+            misi2: [ // Tema: Setup & Komunikasi
+                { visual: '<code class="text-green-400 text-2xl">Serial.begin(...)</code>', text: "Berapa nilai baud rate yang digunakan untuk komunikasi Serial Monitor di materi ini?", options: ["9600", "115200", "96000", "4800"], answer: "9600" },
+                { visual: '<i class="fas fa-sign-out-alt text-sky-400"></i>', text: "Saat inisialisasi di void setup(), LED di-set sebagai apa?", options: ["OUTPUT", "INPUT", "INPUT_PULLUP", "ANALOG"], answer: "OUTPUT" },
+                { visual: '<i class="fas fa-sign-in-alt text-orange-400"></i>', text: "Pin LDR (A0) di-set di pinMode sebagai apa?", options: ["INPUT", "OUTPUT", "SERIAL", "ANALOG_IN"], answer: "INPUT" },
+                { visual: '<code class="text-green-400 text-xl">void setup() { ... }</code>', text: "Fungsi utama void setup() pada Arduino berjalan berapa kali?", options: ["Satu kali di awal", "Berulang terus menerus", "Hanya saat error", "Saat tombol ditekan"], answer: "Satu kali di awal" },
+                { visual: '<code class="text-green-400 text-xl">pinMode(ledHijauPin, ?)</code>', text: "Potongan kode yang tepat untuk melengkapi inisialisasi LED Hijau adalah?", options: ["OUTPUT", "INPUT", "HIGH", "LOW"], answer: "OUTPUT" }
+            ],
+            misi3: [ // Tema: Pembacaan Sensor
+                { visual: '<code class="text-green-400 text-2xl">analogRead(IdrPin)</code>', text: "Fungsi apa yang dipakai buat ngebaca nilai dari sensor LDR?", options: ["analogRead()", "digitalRead()", "analogWrite()", "serialRead()"], answer: "analogRead()" },
+                { visual: '<i class="fas fa-sort-numeric-up text-sky-400"></i>', text: "Berapa rentang (range) nilai pembacaan sensor analog pada Arduino?", options: ["0 - 1023", "0 - 255", "1 - 100", "0 - 1000"], answer: "0 - 1023" },
+                { visual: '<i class="fas fa-sun text-yellow-400"></i>', text: "Menurut dokumen, jika cahaya sangat TERANG, nilai sensor akan mendekati angka berapa?", options: ["0", "1023", "600", "300"], answer: "0" },
+                { visual: '<i class="fas fa-moon text-slate-400"></i>', text: "Jika cahaya sangat GELAP, nilai analog yang terbaca akan mendekati angka?", options: ["1023", "0", "300", "500"], answer: "1023" },
+                { visual: '<code class="text-green-400 text-lg">int IdrStatus = ...;</code>', text: "Tipe data apa yang dipakai untuk nyimpen nilai pembacaan sensor LDR?", options: ["int", "float", "String", "boolean"], answer: "int" }
+            ],
+            misi4: [ // Tema: Logika Kondisi 1 (Gelap)
+                { visual: '<code class="text-green-400 text-xl">if (IdrStatus > 600)</code>', text: "Berdasarkan kode, kondisi LDR > 600 menandakan keadaan cahaya yang bagaimana?", options: ["Gelap", "Terang", "Remang-remang", "Mati"], answer: "Gelap" },
+                { visual: '<div class="flex gap-2 justify-center"><i class="fas fa-lightbulb text-green-500"></i><i class="fas fa-lightbulb text-blue-500"></i></div>', text: "Saat kondisi Gelap (> 600), apa status kedua LED?", options: ["Semua LED Hidup", "Semua LED Mati", "Hanya Hijau Hidup", "Hanya Biru Hidup"], answer: "Semua LED Hidup" },
+                { visual: '<code class="text-green-400 text-lg">digitalWrite(ledHijauPin, ?)</code>', text: "Di kondisi Gelap, perintah apa yang dikirim ke ledHijauPin?", options: ["HIGH", "LOW", "OUTPUT", "ON"], answer: "HIGH" },
+                { visual: '<i class="fas fa-desktop text-sky-400"></i>', text: "Apa teks yang diprint ke Serial Monitor saat kondisi Gelap?", options: ["Gelap, Semua LED hidup :", "Terang, LED Mati:", "Remang2, 1 LED hidup :", "Error: Gelap"], answer: "Gelap, Semua LED hidup :" },
+                { visual: '<code class="text-green-400 text-xl">Serial.println(IdrStatus);</code>', text: "Fungsi Serial.println() di sini digunakan untuk mencetak apa?", options: ["Nilai sensor LDR ke baris baru", "Teks 'IdrStatus'", "Menghidupkan LED", "Menghapus layar monitor"], answer: "Nilai sensor LDR ke baris baru" }
+            ],
+            misi5: [ // Tema: Logika Kondisi 2 (Remang)
+                { visual: '<code class="text-green-400 text-sm">if (IdrStatus > 300 && IdrStatus <= 600)</code>', text: "Batas nilai LDR untuk kondisi remang-remang adalah?", options: ["Antara 300 sampai 600", "Kurang dari 300", "Lebih dari 600", "Tepat 600"], answer: "Antara 300 sampai 600" },
+                { visual: '<i class="fas fa-adjust text-slate-400"></i>', text: "Di kondisi Remang-remang, LED mana yang MENYALA (HIGH)?", options: ["LED Hijau", "LED Biru", "Keduanya Nyala", "Keduanya Mati"], answer: "LED Hijau" },
+                { visual: '<i class="fas fa-adjust text-slate-400"></i>', text: "Di kondisi Remang-remang, LED mana yang MATI (LOW)?", options: ["LED Biru", "LED Hijau", "LDR", "Semua Mati"], answer: "LED Biru" },
+                { visual: '<code class="text-green-400">&&</code>', text: "Operator '&&' dalam logika if kondisi remang berfungsi sebagai apa?", options: ["Dan (And)", "Atau (Or)", "Bukan (Not)", "Sama dengan"], answer: "Dan (And)" },
+                { visual: '<i class="fas fa-desktop text-sky-400"></i>', text: "Teks apa yang muncul di Serial Monitor saat kondisi Remang-remang?", options: ["Remang2, 1 LED hidup :", "Remang-remang, LED nyala", "Gelap, 1 LED hidup", "Terang, LED mati"], answer: "Remang2, 1 LED hidup :" }
+            ],
+            misi6: [ // Tema: Logika Kondisi 3 (Terang)
+                { visual: '<code class="text-green-400 text-xl">if (IdrStatus <= 300)</code>', text: "Nilai <= 300 pada program merepresentasikan kondisi apa?", options: ["Terang", "Gelap", "Remang", "Mendung"], answer: "Terang" },
+                { visual: '<i class="fas fa-sun text-yellow-400 text-4xl"></i>', text: "Saat kondisi Terang, bagaimana keadaan lampu LED?", options: ["Semua LED Mati", "Semua LED Hidup", "Hanya Biru Mati", "LDR Mati"], answer: "Semua LED Mati" },
+                { visual: '<code class="text-green-400 text-lg">digitalWrite(ledBiruPin, ?)</code>', text: "Perintah apa yang diberikan pada LED Biru saat Terang?", options: ["LOW", "HIGH", "INPUT", "OFF"], answer: "LOW" },
+                { visual: '<i class="fas fa-desktop text-sky-400"></i>', text: "Informasi apa yang dicetak ke Serial Monitor saat kondisi <= 300?", options: ["Terang, LED Mati: ", "Terang, 0 LED hidup", "Gelap, LED Mati", "Cahaya Cukup"], answer: "Terang, LED Mati: " },
+                { visual: '<code class="text-green-400 text-lg"><=</code>', text: "Apa arti dari simbol '<=' pada kode if(IdrStatus <= 300)?", options: ["Kurang dari atau sama dengan", "Lebih dari atau sama dengan", "Tidak sama dengan", "Sama dengan"], answer: "Kurang dari atau sama dengan" }
+            ],
+            misi7: [ // Tema: Tujuan & Kesimpulan Dokumen
+                { visual: '<i class="fas fa-bullseye text-red-500 text-4xl"></i>', text: "Apa salah satu tujuan utama dari program ini dibuat?", options: ["Mengontrol 2 LED secara otomatis", "Membuat suara alarm", "Menggerakkan motor servo", "Mengukur suhu ruangan"], answer: "Mengontrol 2 LED secara otomatis" },
+                { visual: '<i class="fas fa-table text-sky-400"></i>', text: "Berdasarkan tabel kesimpulan, jika nilai LDR 450, apa yang terjadi?", options: ["Hijau ON, Biru OFF", "Hijau OFF, Biru OFF", "Hijau ON, Biru ON", "Hijau OFF, Biru ON"], answer: "Hijau ON, Biru OFF" },
+                { visual: '<i class="fas fa-brain text-pink-400"></i>', text: "Fungsi edukatif mana yang TIDAK disebutkan di bagian akhir dokumen?", options: ["Sistem IoT Cloud", "Logika kondisi if", "Monitoring data sensor", "Kontrol LED"], answer: "Sistem IoT Cloud" },
+                { visual: '<i class="fas fa-envelope text-slate-300 text-4xl"></i>', text: "Ke alamat email mana tugas proyek ini harus dikirimkan?", options: ["id.imanda.fachruddin@gmail.com", "admin@wokwi.com", "tugas.arduino@gmail.com", "imanda@kampus.id"], answer: "id.imanda.fachruddin@gmail.com" },
+                { visual: '<i class="fas fa-list-alt text-green-400"></i>', text: "Apa saja isi yang harus dilampirkan pada email pengumpulan tugas?", options: ["Nama, Kelas, Link", "Nama, NIM, Jurusan", "File Code, Gambar, Video", "Link Wokwi saja"], answer: "Nama, Kelas, Link" }
+            ]
+        };
+
+        // --- GAME STATE ---
+        let state = {
+            playerName: "",
+            xp: 0,
+            missionsCompleted: 0,
+            currentMission: 1,
+            currentQuestionIndex: 0,
+            activeQuestions: [],
+            scoreInMission: 0
+        };
+
+        // --- UTILS ---
+        function getEl(id) { return document.getElementById(id); }
+        
+        function switchView(viewId) {
+            const views = ['view-welcome', 'view-login', 'view-hub', 'view-quiz', 'view-mission-clear', 'view-final'];
+            views.forEach(v => {
+                getEl(v).classList.add('hidden-view');
+                getEl(v).classList.remove('fade-in');
+            });
+            const target = getEl(viewId);
+            target.classList.remove('hidden-view');
+            // Force reflow
+            void target.offsetWidth;
+            target.classList.add('fade-in');
+
+            // Tampilkan Header Status jika bukan di welcome/login
+            if(viewId !== 'view-welcome' && viewId !== 'view-login' && viewId !== 'view-final') {
+                getEl('status-bar').classList.remove('hidden-view');
+            } else {
+                getEl('status-bar').classList.add('hidden-view');
+            }
+        }
+
+        function updateXP(amount) {
+            state.xp += amount;
+            getEl('display-xp').innerText = `${state.xp} XP`;
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // --- LOGIC ---
+        function startGame() {
+            const nameInput = getEl('player-name').value.trim();
+            if(!nameInput) {
+                getEl('login-error').classList.remove('hidden');
+                return;
+            }
+            state.playerName = nameInput;
+            getEl('display-name').innerText = nameInput;
+            renderHub();
+            switchView('view-hub');
+        }
+
+        function renderHub() {
+            const grid = getEl('mission-grid');
+            grid.innerHTML = '';
+            
+            for(let i = 1; i <= 7; i++) {
+                const isLocked = i > state.missionsCompleted + 1;
+                const isCompleted = i <= state.missionsCompleted;
+                
+                let btnClass = 'p-4 rounded-xl border-2 text-left transition-all duration-300 flex items-center justify-between ';
+                let icon = '';
+                
+                if(isCompleted) {
+                    btnClass += 'bg-slate-800 border-green-500 text-slate-300 opacity-70';
+                    icon = '<i class="fas fa-check-circle text-green-400 text-2xl"></i>';
+                } else if (!isLocked) {
+                    btnClass += 'bg-slate-800 border-sky-500 text-white shadow-[0_0_10px_rgba(56,189,248,0.3)] hover:bg-slate-700 cursor-pointer hover:scale-[1.02]';
+                    icon = '<i class="fas fa-play-circle text-sky-400 text-2xl"></i>';
+                } else {
+                    btnClass += 'bg-slate-900 border-slate-700 text-slate-600 cursor-not-allowed';
+                    icon = '<i class="fas fa-lock text-slate-600 text-xl"></i>';
+                }
+
+                const clickHandler = (!isLocked && !isCompleted) ? `onclick="startMission(${i})"` : '';
+
+                grid.innerHTML += `
+                    <div ${clickHandler} class="${btnClass}">
+                        <div>
+                            <div class="text-xs font-bold ${isLocked ? 'text-slate-600' : 'text-sky-400'} uppercase">Misi ${i}</div>
+                            <div class="font-display font-bold text-lg ${isLocked ? 'text-slate-500' : ''}">Data Blok ${i}</div>
+                        </div>
+                        ${icon}
+                    </div>
+                `;
+            }
+
+            if(state.missionsCompleted === 7) {
+                setTimeout(() => {
+                    getEl('final-xp').innerText = `${state.xp} XP`;
+                    let rank = "Suhu Skema";
+                    if(state.xp >= 6000) rank = "Dewa Arduino";
+                    else if(state.xp < 4000) rank = "Minimal Lulus Lah";
+                    getEl('final-rank').innerText = `Rank: ${rank}`;
+                    switchView('view-final');
+                }, 500);
+            }
+        }
+
+        function startMission(misiNum) {
+            state.currentMission = misiNum;
+            state.currentQuestionIndex = 0;
+            state.scoreInMission = 0;
+            
+            // Clone & shuffle question for current mission
+            const missionKey = `misi${misiNum}`;
+            state.activeQuestions = shuffleArray([...questionBank[missionKey]]);
+            
+            getEl('quiz-mission-title').innerText = `MISI ${misiNum}: EKSTRAKSI DATA`;
+            renderQuestion();
+            switchView('view-quiz');
+        }
+
+        function renderQuestion() {
+            const q = state.activeQuestions[state.currentQuestionIndex];
+            getEl('quiz-progress').innerText = `${state.currentQuestionIndex + 1} / 5`;
+            
+            // Set Visual & Text
+            getEl('quiz-visual').innerHTML = q.visual;
+            getEl('quiz-question').innerHTML = q.text;
+
+            // Options
+            const optContainer = getEl('quiz-options');
+            optContainer.innerHTML = '';
+            
+            // Shuffle options
+            let options = shuffleArray([...q.options]);
+
+            options.forEach(opt => {
+                const isCorrect = (opt === q.answer);
+                // Kita encode jawabannya pake event onclick biar simpel
+                optContainer.innerHTML += `
+                    <button onclick="handleAnswer(this, ${isCorrect})" class="w-full text-left bg-slate-800 border border-slate-600 p-4 rounded-lg hover:border-sky-400 hover:bg-slate-700 transition-colors font-bold text-white text-lg">
+                        ${opt}
+                    </button>
+                `;
+            });
+        }
+
+        function handleAnswer(btnElement, isCorrect) {
+            // Disable all buttons
+            const buttons = getEl('quiz-options').querySelectorAll('button');
+            buttons.forEach(b => b.disabled = true);
+
+            if(isCorrect) {
+                btnElement.classList.remove('bg-slate-800', 'border-slate-600', 'hover:border-sky-400');
+                btnElement.classList.add('bg-green-600', 'border-green-400', 'shadow-[0_0_15px_rgba(74,222,128,0.5)]');
+                updateXP(100);
+                state.scoreInMission += 100;
+            } else {
+                btnElement.classList.remove('bg-slate-800', 'border-slate-600', 'hover:border-sky-400');
+                btnElement.classList.add('bg-red-600', 'border-red-400');
+                
+                // Highlight correct answer
+                buttons.forEach(b => {
+                    const q = state.activeQuestions[state.currentQuestionIndex];
+                    if(b.innerText.trim() === q.answer) {
+                        b.classList.remove('bg-slate-800', 'border-slate-600');
+                        b.classList.add('bg-green-600/50', 'border-green-400');
+                    }
+                });
+            }
+
+            setTimeout(() => {
+                state.currentQuestionIndex++;
+                if(state.currentQuestionIndex < 5) {
+                    renderQuestion();
+                } else {
+                    finishMission();
+                }
+            }, 1200);
+        }
+
+        function finishMission() {
+            state.missionsCompleted++;
+            let missionBonus = 500;
+            updateXP(missionBonus);
+            
+            getEl('mission-xp-gained').innerText = `+${state.scoreInMission + missionBonus} XP`;
+            switchView('view-mission-clear');
+        }
+
+        function backToHub() {
+            renderHub();
+            switchView('view-hub');
+        }
+
+    </script>
+</body>
+</html>
